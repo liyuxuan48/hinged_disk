@@ -18,7 +18,7 @@ function padded_operator(grid, capacity)
     return sparse(rows, cols, values, capacity+1, capacity+1)
 end
 
-function moving_disk(; n=24)
+function moving_disk(; n=24, on_snapshot=nothing)
     times = motion_times(n)
     geo = geometry(n, 0.0)
     areas = geo.g.area[geo.g.cells]
@@ -28,6 +28,10 @@ function moving_disk(; n=24)
     fresh = 0
     max_balance = 0.0
     reports = NamedTuple[]
+    # Record the initial field before the first remap changes the active cells.
+    if on_snapshot !== nothing
+        on_snapshot(0.0, geo.g, fill(TINITIAL, length(areas)))
+    end
 
     # Rotate first, transfer cell-integrated relative heat, then assemble conduction.
     function prepare!(y, k)
@@ -48,6 +52,10 @@ function moving_disk(; n=24)
     function finish_step!(integrator)
         t, y = times[k[]], integrator.u
         field = TWALL .+ DELTA .* y[eachindex(areas)] ./ areas
+        # The field and geometry here both belong to the completed interval.
+        if on_snapshot !== nothing
+            on_snapshot(t, geo.g, field)
+        end
         stored = dot(areas, field .- TINITIAL)
         balance = (stored-y[end])/CAPACITY
         max_balance = max(max_balance, abs(balance))

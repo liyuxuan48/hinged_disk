@@ -10,14 +10,14 @@ permissions:
 
 jobs:
   notebooks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
 
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
-          version: '1.11.3'
+          version: '1.11'
 
       - uses: actions/setup-python@v6
         with:
@@ -39,7 +39,22 @@ jobs:
             --output-dir=executed-notebooks \
             examples/fixed_disk.ipynb examples/moving_disk.ipynb
 
-      - name: Upload notebooks with results and figures
+      - name: Check that both notebooks contain their plots and animations
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          for name in ("fixed_disk", "moving_disk"):
+              path = Path("executed-notebooks", name + ".ipynb")
+              cells = json.loads(path.read_text())["cells"]
+              formats = {mime for cell in cells for output in cell.get("outputs", [])
+                         for mime in output.get("data", {})}
+              if not {"image/png", "image/gif"} <= formats:
+                  raise ValueError(f"{path} is missing its embedded plot or animation")
+          PY
+
+      - name: Upload notebooks with results, figures and animations
         uses: actions/upload-artifact@v7
         with:
           name: executed-notebooks
