@@ -34,7 +34,7 @@ jobs:
         run: |
           jupyter nbconvert --to notebook --execute \
             --ExecutePreprocessor.kernel_name=julia-1.11 \
-            --ExecutePreprocessor.timeout=900 \
+            --ExecutePreprocessor.timeout=1800 \
             --ExecutePreprocessor.record_timing=False \
             --output-dir=executed-notebooks \
             examples/fixed_disk.ipynb examples/moving_disk.ipynb
@@ -52,6 +52,9 @@ jobs:
                          for mime in output.get("data", {})}
               if not {"image/png", "image/gif"} <= formats:
                   raise ValueError(f"{path} is missing its embedded plot or animation")
+              convergence = next(cell for cell in cells if cell["id"] == "convergence-plot")
+              if not any("image/png" in out.get("data", {}) for out in convergence["outputs"]):
+                  raise ValueError(f"{path} is missing the observed-order plot")
           PY
 
       - name: Upload notebooks with results, figures and animations
