@@ -42,7 +42,9 @@ jobs:
       - name: Check that both notebooks contain their plots and animations
         run: |
           python - <<'PY'
+          import base64
           import json
+          from shutil import copyfile
           from pathlib import Path
 
           for name in ("fixed_disk", "moving_disk"):
@@ -55,11 +57,18 @@ jobs:
               convergence = next(cell for cell in cells if cell["id"] == "convergence-plot")
               if not any("image/png" in out.get("data", {}) for out in convergence["outputs"]):
                   raise ValueError(f"{path} is missing the observed-order plot")
+              animation = next(cell for cell in cells if cell["id"] == "animate")
+              encoded = next(out["data"]["image/gif"] for out in animation["outputs"]
+                             if "image/gif" in out.get("data", {}))
+              preview = Path("animations", name + ".gif")
+              if preview.read_bytes() != base64.b64decode(encoded):
+                  raise ValueError(f"{preview} differs from the executed notebook animation")
+              copyfile(preview, path.with_suffix(".gif"))
           PY
 
       - name: Upload notebooks with results, figures and animations
         uses: actions/upload-artifact@v7
         with:
           name: executed-notebooks
-          path: executed-notebooks/*.ipynb
+          path: executed-notebooks/
           if-no-files-found: error
